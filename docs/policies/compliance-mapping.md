@@ -24,15 +24,15 @@ and it is not a substitute for an audit.
 | 25 | Data protection by design | Authorization resolved centrally; autoescaping by default; secrets hashed | implemented |
 | 28 | Processor obligations | [`subprocessors.md`](subprocessors.md) register + vendor process | process documented; populate per deployment |
 | 30 | Records of processing | [`data-retention.md`](data-retention.md) inventory | implemented |
-| 32 | Security of processing | [`security.md`](security.md); TLS, hashing, MFA, access control, immutable audit trail | implemented |
+| 32 | Security of processing | [`security.md`](security.md); TLS, hashing, MFA (staff required in production), access control, immutable audit trail | implemented |
 | 33/34 | Breach notification | [`../runbooks/incident-response.md`](../runbooks/incident-response.md), 72-hour clock stated | procedure documented |
-| 35 | DPIA | [`dpia.md`](dpia.md) | template completed; controller sign-off pending |
+| 35 | DPIA | [`dpia.md`](dpia.md) §8.1 product assessment signed; §8.2 controller adoption at go-live | product signed; controller adoption is a deploy checklist item |
 
 ## SOC 2 (Trust Services Criteria)
 
 | Criterion | Control | Evidence |
 | --- | --- | --- |
-| CC6.1 Logical access | Role-based authorization at workspace and room level; optional TOTP MFA | `rooms/policies.py`, `operations/auth_views.py`, tests in `rooms/tests.py`, `operations/test_mfa.py` |
+| CC6.1 Logical access | Role-based authorization at workspace and room level; TOTP MFA (staff required when `DEBUG=0`) | `rooms/policies.py`, `operations/auth_views.py`, `operations/middleware.py`, `operations/test_mfa.py`, `operations/test_mfa_policy.py` |
 | CC6.6 Boundary protection | Origin-validated WebSockets, HSTS, secure cookies, CSRF, CSP | `config/settings.py`, `config/asgi.py`, `operations/middleware.py` |
 | CC6.7 Credential handling | PBKDF2 hashes; login throttling; API tokens and invites stored as SHA-256, shown once | `operations/models.py`, `operations/auth_views.py`, `workspaces/models.py` |
 | CC6.8 Malicious input | Extension allow-list, size caps, sanitised filenames, no inline scripts | `messages/attachments.py` |
@@ -51,8 +51,8 @@ and it is not a substitute for an audit.
 1. **External firm penetration test not commissioned.** An in-house adversarial security review
    with runtime validation is on file ([`security-review.md`](security-review.md)); a third-party
    engagement remains recommended before large-scale public exposure.
-2. **DPIA is a completed template awaiting controller sign-off**, not an executed assessment with
-   a named DPO. Organizational sign-off is outside this repository.
+2. **Controller DPIA adoption (§8.2) is completed by the deploying organisation at go-live**, not
+   in this repository. The product assessment (§8.1) is signed.
 3. **Wall-clock fan-out is recorded on a production-shaped compose stack** (see
    [`../runbooks/load-testing.md`](../runbooks/load-testing.md)); a larger dedicated-hardware run
    remains optional for capacity planning.

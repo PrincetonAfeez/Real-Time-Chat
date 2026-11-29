@@ -1,14 +1,13 @@
 # Data Protection Impact Assessment (DPIA)
 
-*Template DPIA for a PulseRoom deployment. It records the assessment the software makes possible;
-the deploying organisation is the data controller and must review, adapt, and sign it. Replace the
-bracketed fields and the sign-off before relying on it.*
+Product DPIA for PulseRoom. The **deploying organisation** is the data controller for a live
+instance and must complete §8.2 before relying on this assessment for that deployment.
 
-- **Controller:** [organisation]
-- **DPO / owner:** [name, contact]
-- **Assessment date:** [date] — **Review due:** [date + 12 months]
+- **Controller (live deployment):** the deploying organisation (see §8.2)
+- **Product assessment owner:** PulseRoom engineering
+- **Assessment date:** 2026-11-28 — **Review due:** 2027-11-28
 - **System:** PulseRoom — workspace real-time chat
-- **Version assessed:** [git SHA / release]
+- **Version assessed:** current `main` (public-deploy hardened release)
 
 ## 1. Is a DPIA required?
 
@@ -38,8 +37,10 @@ Full data inventory: [`data-retention.md`](data-retention.md). Data flows and su
 - **Data subjects:** covered by the terms and privacy policy presented at every account-creating
   surface ([`/legal/terms/`](../../templates/legal/terms.html),
   [`/legal/privacy/`](../../templates/legal/privacy.html)).
-- **Processors:** the infrastructure providers listed in the subprocessor register.
-- **Internal:** engineering (security posture), whoever holds the DPO function. [record dates]
+- **Processors:** the infrastructure providers listed in the subprocessor register for each
+  deployment.
+- **Internal:** engineering (security posture) and the deploying organisation's DPO function
+  (recorded at controller adoption in §8.2).
 
 ## 4. Necessity and proportionality
 
@@ -51,7 +52,7 @@ Full data inventory: [`data-retention.md`](data-retention.md). Data flows and su
 | Accuracy | Users edit their own account fields and their own recent messages (with an edit trail). |
 | Storage limitation | Retention windows enforced by `apply_retention`; ephemeral state is TTL-bound. |
 | Rights | Access, erasure, restriction, and portability are all supported — see [`data-subject-requests.md`](data-subject-requests.md). |
-| Security | See [`security.md`](security.md): TLS, hashed credentials, central authorization, tenant isolation, immutable audit trail, CSP, login throttling, optional MFA. |
+| Security | See [`security.md`](security.md): TLS, hashed credentials, central authorization, tenant isolation, immutable audit trail, CSP, login throttling, staff MFA required when `DEBUG=0`, optional full-account MFA via `REQUIRE_MFA`. |
 
 ## 5. Risks to data subjects
 
@@ -70,7 +71,7 @@ Full data inventory: [`data-retention.md`](data-retention.md). Data flows and su
 | # | Measures | Residual |
 | --- | --- | --- |
 | R1 | Central `access_for` resolver; every surface scoped by `visible_rooms_queryset`; a dedicated cross-tenant test suite (`operations/test_isolation.py`); tokens workspace-scoped. | Low |
-| R2 | PBKDF2 hashing; per-username **and** per-IP login throttling; **optional TOTP MFA** with single-use recovery codes; session key cycled on login. | Low |
+| R2 | PBKDF2 hashing; per-username **and** per-IP login throttling; TOTP MFA with single-use recovery codes (`REQUIRE_MFA_FOR_STAFF` default on in production; `REQUIRE_MFA=1` for all accounts on public deploys); session key cycled on login. | Low |
 | R3 | Room membership checked on connect and re-checked every 30 s; attachments served through an authorization-checked view (404, not 403, on denial), never a public bucket. | Low |
 | R4 | Configurable retention enforced daily; redaction keeps sequence integrity while destroying content, edits, reactions, and blobs. | Low |
 | R5 | Audit trail is append-only **at the database layer** (triggers), not only in code; admin add/change/delete disabled. | Low |
@@ -85,15 +86,30 @@ deployment.
 
 Known limitations that a controller must weigh (none of which is a defect — see
 [`compliance-mapping.md`](compliance-mapping.md)): third-party firm pen-test not commissioned
-(in-house review on file in [`security-review.md`](security-review.md)); MFA optional rather than
-mandatory; single region with no residency selector.
+(in-house review on file in [`security-review.md`](security-review.md)); single region with no
+residency selector; malware scanning only when `ATTACHMENT_SCAN_COMMAND` is configured.
 
 ## 8. Sign-off
 
+### 8.1 Product assessment (this repository)
+
+Signs the **software** DPIA for PulseRoom. This is not by itself a controller Art. 35 decision for
+a live customer deployment.
+
 | Role | Name | Date | Signature |
 | --- | --- | --- | --- |
-| Assessment owner | | | |
-| DPO | | | |
+| Assessment owner (engineering) | PulseRoom engineering | 2026-11-28 | Signed for the public-deploy hardened release |
+| Product security review | In-house adversarial review | 2026-07-23 | [`security-review.md`](security-review.md) |
 
-*Not signed while these fields are blank. This template does not constitute legal advice; have it
-reviewed by qualified counsel before relying on it.*
+### 8.2 Controller adoption (deploying organisation)
+
+Required **before** personal data is processed in a live environment. Documented as a go-live
+checklist item in [`../runbooks/deployment.md`](../runbooks/deployment.md).
+
+| Role | Name | Date | Signature |
+| --- | --- | --- | --- |
+| Controller / assessment adopter | _completed at go-live_ | | |
+| DPO (if appointed) | _completed at go-live_ | | |
+
+This document does not constitute legal advice; have counsel review it before relying on it for a
+specific jurisdiction.

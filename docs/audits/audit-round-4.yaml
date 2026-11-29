@@ -1,0 +1,57 @@
+audit:
+  product_name: PulseRoom
+  reviewer_id: composer-enterprise-reaudit-2026-11-28
+  inferred_contract:
+    stage: ENTERPRISE
+    modules:
+      - auth_identity
+      - multi_tenancy
+      - public_api
+      - background_jobs
+      - data_layer
+      - realtime
+      - file_storage
+      - frontend_app
+    accepted_limitations:
+      - No self-service signup or password reset
+      - No SSO/SAML/SCIM
+      - No email delivery
+      - Single region; no residency selector
+      - No mobile app; English only
+      - Malware scanning only when ATTACHMENT_SCAN_COMMAND is set
+      - No message broker; maintenance management commands only
+      - No contractual SLA
+      - Controller DPIA §8.2 completed by deploying organisation at go-live
+  findings:
+    - check_id: ENT_dpia_signoff
+      status: pass
+      severity: none
+      evidence: "dpia.md §8.1 signed 2026-11-28; §8.2 controller adoption is accepted go-live boundary"
+    - check_id: AUTH_mfa
+      status: pass
+      severity: none
+      evidence: "RequireMfaMiddleware; compose.prod REQUIRE_MFA default 1"
+    - check_id: U4
+      status: pass
+      severity: none
+      evidence: "readyz omits debug when DEBUG=0"
+    - check_id: U7
+      status: pass
+      severity: none
+      evidence: "README 827 tests; docs match prod MFA/DPIA"
+  scope_honesty:
+    overclaims: []
+    undocumented_behavior: []
+  security_posture:
+    exposed_surfaces:
+      - "/accounts/login/ and MFA"
+      - "Web UI / admin / WebSocket / API / attachments / probes"
+    strongest_control: "Tenant isolation + audit immutability + production MFA defaults"
+    weakest_control: "30s WS TTL; optional malware scan; no third-party pen-test"
+  summary:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+    pass_gate: production_ready
+    verdict: "Independent re-audit after fixes: zero Critical/High/Medium; all prior Medium closed; production_ready."

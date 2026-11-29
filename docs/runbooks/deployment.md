@@ -101,7 +101,8 @@ DNS for `PULSEROOM_DOMAIN` must point at the host before Caddy can mint certific
 5. Nightly backups land off-box; run `restore_drill` once and log it in
    [`backup-restore.md`](backup-restore.md).
 6. Wire [`ops/alertmanager.yml`](../../ops/alertmanager.yml) to a real pager.
-7. Sign the DPIA table in [`../policies/dpia.md`](../policies/dpia.md) if you are a controller.
+7. Complete DPIA §8.2 controller adoption in [`../policies/dpia.md`](../policies/dpia.md)
+   (product §8.1 is already signed in-repo).
 8. Smoke: HTTPS login, MFA enroll, cross-worker message, attachment download, `/readyz`.
 
 ## Pre-production verification

@@ -29,7 +29,7 @@ engagement. An external pen-test remains advisable before large-scale public exp
 
 ## Runtime validation (compose, 2026-07-23)
 
-- `/livez` and `/readyz` 200 on both workers; `debug: false`
+- `/livez` and `/readyz` 200 on both workers; `/readyz` omits the `debug` field when `DEBUG=0`
 - Unauthenticated home → login redirect; API without/bogus token → 401
 - CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`
 - Reader mute → 403; missing room → 404; unauthenticated WS rejected
