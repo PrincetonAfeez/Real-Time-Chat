@@ -6,5 +6,5 @@ dj-database-url==3.1.2
 psycopg[binary]==3.2.13
 whitenoise==6.12.0
 Pillow==12.3.0  # >=12.3.0 clears the 11.x advisory cluster (PYSEC-2026-2249..3453)
-sentry-sdk==2.32.0
+sentry-sdk==3.0.1
 django-storages[boto3]==1.14.6
