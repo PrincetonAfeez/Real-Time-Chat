@@ -1,0 +1,149 @@
+# Public deployment topology: TLS-terminating Caddy → ASGI workers → Postgres/Redis.
+# Do NOT use the loopback docker-compose.yml on the internet.
+#
+# Required host env (or .env):
+#   PULSEROOM_SECRET_KEY, POSTGRES_PASSWORD, PULSEROOM_DOMAIN, SUPPORT_EMAIL
+# Optional: AWS_STORAGE_BUCKET_NAME (+ credentials), ATTACHMENT_SCAN_COMMAND,
+#           SENTRY_DSN, REQUIRE_MFA=1
+#
+# Bring up:
+#   docker compose -f docker-compose.prod.yml up --build -d
+
+x-app-env: &app-env
+  DEBUG: "0"
+  SECRET_KEY: ${PULSEROOM_SECRET_KEY:?Set PULSEROOM_SECRET_KEY}
+  ALLOWED_HOSTS: ${PULSEROOM_DOMAIN:?Set PULSEROOM_DOMAIN=chat.example.com}
+  CSRF_TRUSTED_ORIGINS: https://${PULSEROOM_DOMAIN}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Set SUPPORT_EMAIL}
+  OPERATOR_NAME: ${OPERATOR_NAME:-PulseRoom operator}
+  LEGAL_LAST_UPDATED: ${LEGAL_LAST_UPDATED:-}
+  DATABASE_URL: postgres://pulseroom:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/pulseroom
+  REDIS_URL: redis://redis:6379/0
+  BEHIND_TLS_PROXY: "1"
+  SECURE_SSL_REDIRECT: "1"
+  LOG_JSON: "1"
+  REQUIRE_MFA_FOR_STAFF: ${REQUIRE_MFA_FOR_STAFF:-1}
+  REQUIRE_MFA: ${REQUIRE_MFA:-0}
+  MEDIA_ROOT: /app/media
+  AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-}
+  AWS_S3_REGION_NAME: ${AWS_S3_REGION_NAME:-}
+  AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_STORAGE_LOCATION: ${AWS_STORAGE_LOCATION:-pulseroom}
+  ATTACHMENT_SCAN_COMMAND: ${ATTACHMENT_SCAN_COMMAND:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  RELEASE: ${RELEASE:-}
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pulseroom
+      POSTGRES_USER: pulseroom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulseroom"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No host ports — only reachable on the compose network.
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build: .
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+    environment: *app-env
+    volumes:
+      - media_data:/app/media
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "8000"
+
+  web2:
+    build: .
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+    environment: *app-env
+    volumes:
+      - media_data:/app/media
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "8000"
+
+  maintenance:
+    build: .
+    command: >
+      sh -c "while true; do
+               failed=0;
+               python manage.py purge_delivery_cursors || failed=1;
+               python manage.py purge_orphan_attachments || failed=1;
+               python manage.py apply_retention || failed=1;
+               python manage.py backup_database --output /backups/pulseroom-$$(date -u +%Y%m%dT%H%M%SZ).dump || failed=1;
+               python manage.py verify_integrity || failed=1;
+               sleep 86400;
+             done"
+    environment: *app-env
+    volumes:
+      - media_data:/app/media
+      - backup_data:/backups
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2.9-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PULSEROOM_DOMAIN: ${PULSEROOM_DOMAIN:?Set PULSEROOM_DOMAIN}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Set SUPPORT_EMAIL}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - web2
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:
+  backup_data:
+  caddy_data:
+  caddy_config:
