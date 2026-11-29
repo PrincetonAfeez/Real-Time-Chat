@@ -109,7 +109,8 @@ def readyz(_request):
             checks[name] = False
 
     ready = all(checks.values())
-    return JsonResponse(
-        {"ok": ready, "checks": checks, "debug": settings.DEBUG},
-        status=200 if ready else 503,
-    )
+    payload = {"ok": ready, "checks": checks}
+    # Never advertise DEBUG on a production probe surface.
+    if settings.DEBUG:
+        payload["debug"] = True
+    return JsonResponse(payload, status=200 if ready else 503)

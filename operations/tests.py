@@ -50,10 +50,17 @@ class TestProbes:
     def test_healthz_is_an_alias_of_livez(self, client):
         assert client.get("/healthz").status_code == 200
 
-    def test_readyz_reports_every_dependency(self, client):
+    def test_readyz_reports_every_dependency(self, client, settings):
+        settings.DEBUG = False
         payload = json.loads(client.get("/readyz").content)
         assert payload["ok"] is True
         assert set(payload["checks"]) == {"database", "cache", "channel_layer"}
+        assert "debug" not in payload
+
+    def test_readyz_exposes_debug_only_when_debug_is_on(self, client, settings):
+        settings.DEBUG = True
+        payload = json.loads(client.get("/readyz").content)
+        assert payload["debug"] is True
 
     def test_readyz_is_503_when_a_dependency_fails(self, client, monkeypatch):
         import operations.views as views
