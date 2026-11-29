@@ -1,4 +1,4 @@
-Django==5.2.16  # 5.2.16 clears the cache/Vary and STARTTLS advisories in 5.2.14
+Django==6.1.3  # 5.2.16 clears the cache/Vary and STARTTLS advisories in 5.2.14
 channels==4.3.2
 daphne==4.2.2
 channels-redis==4.3.0
