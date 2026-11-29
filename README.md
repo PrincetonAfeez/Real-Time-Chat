@@ -94,8 +94,8 @@ assuming a gap is a bug.
 ## Tests
 
 ```bash
-pytest                                   # 658 tests
-pytest --cov --cov-report=term-missing   # 98% statement coverage
+pytest                                   # 827 tests
+pytest --cov --cov-report=term-missing   # ~95% statement coverage
 ruff check .
 bandit -c pyproject.toml -r .            # static security scan
 pip-audit -r requirements.txt -r requirements-dev.txt   # dependency CVEs
