@@ -1,0 +1,304 @@
+openapi: 3.1.0
+info:
+  title: PulseRoom Integration API
+  version: "2026-07-01"
+  description: |
+    Read/write JSON API for bots and integrations.
+
+    Tokens are workspace-scoped and inherit their owner's standing: suspending the owner's
+    workspace membership disables the token immediately.
+
+    Sends are idempotent by `client_message_id`, so a retry after a timeout cannot post twice.
+  contact:
+    name: PulseRoom support
+    email: support@example.com
+
+servers:
+  - url: https://chat.example.com/api/v1
+    description: Production
+  - url: http://127.0.0.1:8000/api/v1
+    description: Local development
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: rooms
+  - name: messages
+
+paths:
+  /rooms/:
+    get:
+      tags: [rooms]
+      operationId: listRooms
+      summary: List rooms visible to this token
+      responses:
+        "200":
+          description: Rooms in the token's workspace that its owner may read.
+          headers:
+            X-PulseRoom-API-Version:
+              $ref: "#/components/headers/ApiVersion"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rooms, total, truncated]
+                properties:
+                  rooms:
+                    type: array
+                    items: { $ref: "#/components/schemas/Room" }
+                    maxItems: 200
+                  total:
+                    type: integer
+                    minimum: 0
+                    description: Total rooms visible to this token in the workspace.
+                  truncated:
+                    type: boolean
+                    description: >
+                      True when more than 200 rooms exist; the response contains
+                      the first 200 by name. Narrow workspace membership or page
+                      via the web UI until cursor pagination ships.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /rooms/{roomId}/messages/:
+    get:
+      tags: [messages]
+      operationId: listMessages
+      summary: Read a page of messages, oldest first
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - name: since_seq
+          in: query
+          description: Return only messages with a `commit_seq` greater than this.
+          schema: { type: integer, minimum: 0 }
+        - name: limit
+          in: query
+          description: Page size. Clamped to 200.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: A page of messages plus the cursor to poll forward with.
+          headers:
+            X-PulseRoom-API-Version:
+              $ref: "#/components/headers/ApiVersion"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [room, messages, next_since_seq]
+                properties:
+                  room: { $ref: "#/components/schemas/Room" }
+                  messages:
+                    type: array
+                    items: { $ref: "#/components/schemas/Message" }
+                  next_since_seq:
+                    type: integer
+                    description: Pass back as `since_seq` to continue.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /rooms/{roomId}/send/:
+    post:
+      tags: [messages]
+      operationId: sendMessage
+      summary: Post a message (idempotent)
+      description: |
+        Requires a `write`-scoped token. `client_message_id` is mandatory and unique per
+        (room, sender): replaying the same value returns the original message with
+        `created: false` rather than posting a second copy.
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_message_id]
+              properties:
+                body:
+                  type: string
+                  maxLength: 4000
+                client_message_id:
+                  type: string
+                  maxLength: 120
+                parent_id:
+                  type: integer
+                  nullable: true
+                  description: Reply into this thread. Replying to a reply joins its root.
+            examples:
+              announcement:
+                value:
+                  body: "Deploy 1.4.2 finished"
+                  client_message_id: "deploy-1.4.2"
+      responses:
+        "201":
+          description: Committed.
+          headers:
+            X-PulseRoom-API-Version:
+              $ref: "#/components/headers/ApiVersion"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendResult" }
+        "200":
+          description: Replay of an already-committed message.
+          headers:
+            X-PulseRoom-API-Version:
+              $ref: "#/components/headers/ApiVersion"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Read-only token, or the owner may not post in this room.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          description: Request body over 64 KB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "`Authorization: Bearer prk_…`"
+
+  headers:
+    ApiVersion:
+      description: Dated contract version.
+      schema: { type: string }
+    RateLimitLimit:
+      description: Requests permitted per minute for this token.
+      schema: { type: integer }
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema: { type: integer }
+
+  parameters:
+    RoomId:
+      name: roomId
+      in: path
+      required: true
+      schema: { type: integer }
+
+  schemas:
+    Room:
+      type: object
+      required: [id, name, slug, type, state, last_commit_seq]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        topic: { type: string }
+        type: { type: string, enum: [public, private, dm] }
+        state: { type: string, enum: [active, locked, archived, deleted] }
+        last_commit_seq:
+          type: integer
+          description: Highest sequence number allocated in this room.
+
+    Message:
+      type: object
+      required: [id, room_id, sender, body, status, commit_seq, created_at]
+      properties:
+        id: { type: integer }
+        room_id: { type: integer }
+        parent_id: { type: integer, nullable: true }
+        sender: { type: string }
+        sender_id: { type: integer }
+        body:
+          type: string
+          description: Empty for tombstoned (deleted, hidden, or retention-redacted) messages.
+        status:
+          type: string
+          enum: [visible, edited, soft_deleted, hidden, deleted]
+        commit_seq:
+          type: integer
+          description: Gap-free position in the room's total order.
+        room_state_seq:
+          type: integer
+          description: Bumps on any mutation, including edits and reactions.
+        reply_count: { type: integer }
+        pinned: { type: boolean }
+        created_at: { type: string, format: date-time }
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              content_type: { type: string }
+              size_bytes: { type: integer }
+
+    SendResult:
+      type: object
+      required: [message, created]
+      properties:
+        message: { $ref: "#/components/schemas/Message" }
+        created:
+          type: boolean
+          description: False when this was an idempotent replay.
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message:
+              type: string
+              description: Safe to display; never contains internal detail.
+
+  responses:
+    BadRequest:
+      description: Malformed body or query parameter.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, unknown, revoked, or expired token.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Room does not exist or is not visible to this token.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: The API feature flag is off.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }

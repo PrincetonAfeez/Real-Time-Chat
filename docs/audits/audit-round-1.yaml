@@ -1,0 +1,281 @@
+audit:
+  product_name: PulseRoom
+  reviewer_id: cursor-grok-4.5
+  inferred_contract:
+    stage: ENTERPRISE
+    modules:
+      - auth_identity
+      - multi_tenancy
+      - public_api
+      - background_jobs
+      - data_layer
+      - realtime
+      - file_storage
+      - frontend_app
+    accepted_limitations:
+      - No self-service signup or password reset
+      - No SSO/SAML/SCIM; optional TOTP only
+      - No email delivery
+      - Single region; no residency selector
+      - No mobile app; English only
+      - No malware scanning of uploads
+      - No message broker; maintenance management commands only
+      - No contractual SLA
+  findings:
+    - check_id: U1
+      status: pass
+      severity: none
+      evidence: ".gitignore:6-8 ignores .env; docs/policies/security.md:105-110; production SECRET_KEY/DATABASE_URL guards in config/settings.py"
+    - check_id: U2
+      status: pass
+      severity: none
+      evidence: "Dockerfile + docker-compose.yml; docs/runbooks/local-development.md; docs/runbooks/deployment.md"
+    - check_id: U3
+      status: pass
+      severity: none
+      evidence: "Invitation→login→room→send covered by rooms/tests.py, realtime/tests.py, operations/tests.py; seed_demo for local happy path"
+    - check_id: U4
+      status: pass
+      severity: none
+      evidence: "ValidationError/PermissionDenied → safe fragments; templates/500.html; no DEBUG traceback in production (runtime probe)"
+    - check_id: U5
+      status: pass
+      severity: none
+      evidence: ".github/workflows/ci.yml pip-audit --strict + bandit; .github/dependabot.yml"
+    - check_id: U6
+      status: pass
+      severity: none
+      evidence: "operations/logging.py request_id; /livez /readyz; optional SENTRY_DSN; ops/prometheus-alerts.yml"
+    - check_id: U7
+      status: fail
+      severity: medium
+      evidence: "docs/policies/data-retention.md:54-55 still claims audit enforcement is application-layer only despite operations/migrations/0002_audit_immutability_triggers.py"
+      note: "Doc drift understates DB trigger enforcement"
+    - check_id: U8
+      status: pass
+      severity: none
+      evidence: "PBKDF2 via Django auth; SECURE_SSL_REDIRECT/HSTS when DEBUG=0; send_default_pii=False for Sentry"
+    - check_id: U9
+      status: fail
+      severity: medium
+      evidence: "docs/runbooks/backup-restore.md:80 pending production Postgres timed restore row; CI restore_drill exists in .github/workflows/ci.yml:71-80"
+      note: "Procedure CI-tested; production-shaped timing log incomplete"
+    - check_id: U10
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/deployment.md rollback section; migrations additive pattern"
+    - check_id: LAUNCH_local_dev
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/local-development.md; migrate from zero in CI"
+    - check_id: LAUNCH_ci
+      status: pass
+      severity: none
+      evidence: ".github/workflows/ci.yml tests + deploy check + integrity + restore_drill"
+    - check_id: LAUNCH_rate_limits
+      status: pass
+      severity: none
+      evidence: "operations/auth_views.py ThrottledLoginView; operations/api.py API rate limit; realtime RateLimiter"
+    - check_id: LAUNCH_account_deletion_export
+      status: pass
+      severity: none
+      evidence: "erase_user.py; export_user_data.py; docs/policies/data-subject-requests.md"
+    - check_id: LAUNCH_uptime_alerting
+      status: fail
+      severity: high
+      evidence: "docs/runbooks/observability.md:32-41 describes external /readyz paging; ops/prometheus-alerts.yml is rules-only — no blackbox scrape or Alertmanager receiver pack in-repo"
+      note: "Path from probe to human pager incomplete as a deployable artifact"
+    - check_id: LAUNCH_incident_ir
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/incident-response.md; docs/runbooks/on-call.md"
+    - check_id: LAUNCH_terms_privacy
+      status: pass
+      severity: none
+      evidence: "templates/legal/terms.html; templates/legal/privacy.html; TERMS_URL/PRIVACY_URL settings"
+    - check_id: GROWTH_slos
+      status: pass
+      severity: none
+      evidence: "docs/policies/slo.md"
+    - check_id: GROWTH_load_testing
+      status: fail
+      severity: high
+      evidence: "docs/runbooks/load-testing.md:74-76 recorded-runs table empty (pending first production-shaped run)"
+      note: "Query-count CI guards exist; wall-clock evidence missing"
+    - check_id: GROWTH_caching
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/scheduled-jobs.md cache invalidation section — TTL-only ephemeral keys"
+    - check_id: GROWTH_jobs_monitoring
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/scheduled-jobs.md; maintenance container exit codes; prometheus-alerts.yml integrity/maintenance rules"
+    - check_id: GROWTH_db_perf
+      status: pass
+      severity: none
+      evidence: "operations/test_capacity.py constant-query guards; indexes on Message/Room models"
+    - check_id: GROWTH_feature_flags
+      status: pass
+      severity: none
+      evidence: "operations/flags.py; FEATURE_* env vars; ADR-0006"
+    - check_id: GROWTH_oncall
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/on-call.md"
+    - check_id: GROWTH_adrs
+      status: pass
+      severity: none
+      evidence: "docs/adr/ADR-0001 through ADR-0006"
+    - check_id: ENT_tenant_isolation
+      status: pass
+      severity: none
+      evidence: "operations/test_isolation.py"
+    - check_id: ENT_audit_immutability
+      status: pass
+      severity: none
+      evidence: "operations/migrations/0002_audit_immutability_triggers.py; operations/test_audit_immutability.py"
+    - check_id: ENT_sso
+      status: n/a
+      severity: none
+      evidence: "accepted limitation docs/README.md:32-34 — no SSO claimed"
+    - check_id: ENT_retention_residency
+      status: pass
+      severity: none
+      evidence: "docs/policies/data-retention.md; apply_retention command"
+    - check_id: ENT_dr
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/disaster-recovery.md RTO/RPO; backup-restore runbook"
+    - check_id: ENT_security_review
+      status: fail
+      severity: high
+      evidence: "docs/policies/compliance-mapping.md:51-52; docs/policies/security.md:120-122 — no human security review evidence claimed"
+      note: "Automated scan only; ENTERPRISE requires pen-test or security review evidence"
+    - check_id: ENT_compliance_mapping
+      status: pass
+      severity: none
+      evidence: "docs/policies/compliance-mapping.md — mapping present, certification not claimed"
+    - check_id: ENT_subprocessors
+      status: fail
+      severity: medium
+      evidence: "docs/policies/subprocessors.md:48-58 template rows; quarterly review pending"
+      note: "Register not populated for self-hosted default"
+    - check_id: ENT_dpia_signoff
+      status: fail
+      severity: medium
+      evidence: "docs/policies/dpia.md sign-off fields blank"
+      note: "Organizational controller sign-off outside code; process gap"
+    - check_id: AUTH_passwords
+      status: pass
+      severity: none
+      evidence: "Django PBKDF2-SHA256; validators in settings"
+    - check_id: AUTH_sessions
+      status: pass
+      severity: none
+      evidence: "DB sessions; HttpOnly/SameSite; revoke via django_session delete documented"
+    - check_id: AUTH_password_reset
+      status: n/a
+      severity: none
+      evidence: "accepted limitation — operator reset only"
+    - check_id: AUTH_bruteforce
+      status: pass
+      severity: none
+      evidence: "operations/throttling.py; LOGIN_RATE_LIMIT_*"
+    - check_id: AUTH_server_authz
+      status: pass
+      severity: none
+      evidence: "rooms/policies.py access_for on every path; realtime re-auth"
+    - check_id: AUTH_mfa
+      status: pass
+      severity: none
+      evidence: "operations/mfa.py optional TOTP; absence of mandatory MFA documented"
+    - check_id: MT_scoped_queries
+      status: pass
+      severity: none
+      evidence: "rooms/selectors.py visible_rooms_queryset; workspace__status=ACTIVE"
+    - check_id: MT_cross_tenant_tests
+      status: pass
+      severity: none
+      evidence: "operations/test_isolation.py"
+    - check_id: MT_tenant_deletion
+      status: fail
+      severity: high
+      evidence: "workspaces/models.py Workspace.Status.DELETED exists but no soft_delete_workspace service/command; Status.DELETED unused in product path"
+      note: "ENTERPRISE requires tenant tombstone path"
+    - check_id: MT_enumerable_ids
+      status: pass
+      severity: none
+      evidence: "Authorization on room_id; private rooms 403/404 without disclosure"
+    - check_id: API_versioned
+      status: pass
+      severity: none
+      evidence: "/api/v1/; docs/api/README.md deprecation policy"
+    - check_id: API_auth_rate
+      status: pass
+      severity: none
+      evidence: "Bearer prk_ tokens; 429 + Retry-After in operations/api.py"
+    - check_id: API_validation_pagination
+      status: pass
+      severity: none
+      evidence: "since_seq/limit; OpenAPI docs/api/openapi.yaml"
+    - check_id: JOBS_idempotent
+      status: pass
+      severity: none
+      evidence: "docs/runbooks/scheduled-jobs.md — convergent maintenance commands"
+    - check_id: JOBS_dlq
+      status: n/a
+      severity: none
+      evidence: "No broker by design; documented in scheduled-jobs.md"
+    - check_id: DATA_migrations_backups
+      status: pass
+      severity: none
+      evidence: "migrations/; backup_database + restore_drill"
+    - check_id: DATA_pooling
+      status: pass
+      severity: none
+      evidence: "DB_CONN_MAX_AGE + conn_health_checks in config/settings.py"
+    - check_id: RT_auth
+      status: pass
+      severity: none
+      evidence: "RoomConsumer connect auth; AllowedHostsOriginValidator; ACCESS_TTL_SECONDS=30 documented ADR-0003"
+    - check_id: RT_scaling
+      status: pass
+      severity: none
+      evidence: "RedisChannelLayer; two-worker compose; production refuses in-memory layer"
+    - check_id: RT_delivery_semantics
+      status: pass
+      severity: none
+      evidence: "at-least-once + cursor replay in docs/policies/slo.md; ADR-0002"
+    - check_id: FILE_validation
+      status: pass
+      severity: none
+      evidence: "messages/attachments.py allow-list/size/sanitize; purge_orphan_attachments"
+    - check_id: FILE_malware
+      status: n/a
+      severity: none
+      evidence: "accepted limitation docs/README.md:41-43"
+    - check_id: FE_csp_csrf_xss
+      status: pass
+      severity: none
+      evidence: "ContentSecurityPolicyMiddleware; CsrfViewMiddleware; autoescape; messages/tests.py escape test"
+  scope_honesty:
+    overclaims: []
+    undocumented_behavior:
+      - "Workspace.Status.DELETED is defined but has no operator tombstone path"
+  security_posture:
+    exposed_surfaces:
+      - "/accounts/login/ (throttled)"
+      - "Web UI session cookie routes"
+      - "WebSocket /ws/workspaces/…/rooms/…/"
+      - "/api/v1/… Bearer tokens"
+      - "/attachments/<id>/"
+      - "/livez /readyz (no customer data)"
+    strongest_control: "Centralized rooms.policies.access_for + dedicated cross-tenant isolation suite"
+    weakest_control: "ENTERPRISE security-review evidence and live uptime→human paging pack incomplete"
+  summary:
+    critical: 0
+    high: 4
+    medium: 4
+    low: 0
+    pass_gate: not_yet
+    verdict: "Not production-ready: four High gaps (security review evidence, load-test records, uptime alerting pack, tenant tombstone) plus Medium doc/process gaps."
