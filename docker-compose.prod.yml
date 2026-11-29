@@ -23,7 +23,8 @@ x-app-env: &app-env
   SECURE_SSL_REDIRECT: "1"
   LOG_JSON: "1"
   REQUIRE_MFA_FOR_STAFF: ${REQUIRE_MFA_FOR_STAFF:-1}
-  REQUIRE_MFA: ${REQUIRE_MFA:-0}
+  # Public stack defaults to MFA for every account; override only with a documented risk acceptance.
+  REQUIRE_MFA: ${REQUIRE_MFA:-1}
   MEDIA_ROOT: /app/media
   AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-}
   AWS_S3_REGION_NAME: ${AWS_S3_REGION_NAME:-}
