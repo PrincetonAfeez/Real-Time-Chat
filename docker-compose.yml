@@ -1,0 +1,138 @@
+# Secrets come from the host environment / a local .env file (compose loads
+# `.env` automatically). Copy `.env.example` and set PULSEROOM_SECRET_KEY.
+#
+# This file is a *local demo* stack: plain HTTP, loopback-only published ports.
+# Do not expose it on a network. Demo users are only created when SEED_DEMO=1.
+x-web-env: &web-env
+  DEBUG: "0"
+  SECRET_KEY: ${PULSEROOM_SECRET_KEY:?Set PULSEROOM_SECRET_KEY in .env — see .env.example}
+  ALLOWED_HOSTS: "localhost,127.0.0.1,web,web2"
+  CSRF_TRUSTED_ORIGINS: "http://localhost:8010,http://localhost:8011"
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-local@localhost}
+  DATABASE_URL: "postgres://pulseroom:${POSTGRES_PASSWORD:-pulseroom}@postgres:5432/pulseroom"
+  REDIS_URL: "redis://redis:6379/0"
+  # Compose terminates plain HTTP on localhost; without this the security
+  # middleware would redirect every request to https:// and nothing would load.
+  SECURE_SSL_REDIRECT: "0"
+  SECURE_HSTS_SECONDS: "0"
+  BEHIND_TLS_PROXY: "0"
+  LOG_JSON: "1"
+  # Local demo stack: staff MFA not forced so seeded walkthroughs stay simple.
+  REQUIRE_MFA_FOR_STAFF: "0"
+  # Opt-in demo dataset. Default off so a bare `compose up` never installs
+  # documented credentials. Set SEED_DEMO=1 in `.env` for local walkthroughs.
+  # seed_demo is blocked when DEBUG=0 unless this is set (CI probe / throwaway only).
+  SEED_DEMO: ${SEED_DEMO:-0}
+  ALLOW_SEED_IN_PRODUCTION: ${ALLOW_SEED_IN_PRODUCTION:-0}
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pulseroom
+      POSTGRES_USER: pulseroom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulseroom}
+    ports:
+      # Loopback only: a dev database should never be reachable off-box.
+      # Host 5433 avoids Windows/Hyper-V reservations that often block 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulseroom"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    command:
+      - sh
+      - -c
+      - |
+        python manage.py migrate --noinput
+        if [ "$$SEED_DEMO" = "1" ]; then
+          python manage.py seed_demo --no-superuser
+        fi
+    environment: *web-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build: .
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+    environment: *web-env
+    ports:
+      # Loopback only — never publish demo credentials on a LAN/WAN interface.
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - media_data:/app/media
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Second worker on the same Redis channel layer, so cross-process fan-out is
+  # exercised rather than assumed.
+  web2:
+    build: .
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+    environment: *web-env
+    ports:
+      - "127.0.0.1:8011:8000"
+    volumes:
+      - media_data:/app/media
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  maintenance:
+    build: .
+    command: >
+      sh -c "while true; do
+               failed=0;
+               python manage.py purge_delivery_cursors || failed=1;
+               python manage.py purge_orphan_attachments || failed=1;
+               python manage.py apply_retention || failed=1;
+               if python manage.py verify_integrity; then
+                 date -u +%s > /tmp/pulseroom_verify_integrity_ok_at;
+                 rm -f /tmp/pulseroom_verify_integrity_failed_at;
+               else
+                 echo 'INTEGRITY CHECK FAILED' >&2;
+                 date -u +%s > /tmp/pulseroom_verify_integrity_failed_at;
+                 failed=1;
+               fi;
+               if [ \"$$failed\" -eq 0 ]; then
+                 date -u +%s > /tmp/pulseroom_maintenance_last_success_at;
+               fi;
+               sleep 86400;
+             done"
+    environment: *web-env
+    volumes:
+      - media_data:/app/media
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  media_data:
