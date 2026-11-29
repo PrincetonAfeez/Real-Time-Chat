@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}{{ workspace.name }} admin - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="app-shell">
+  {% include "chat/partials/sidebar.html" %}
+
+  <section class="room-surface page-surface">
+    <header class="room-header">
+      <div>
+        <h1>{{ workspace.name }}</h1>
+        <p class="muted">Members, invitations, API tokens, and the audit trail.</p>
+      </div>
+    </header>
+
+    {% include "chat/partials/flash.html" %}
+
+    <div class="page-body admin-grid">
+      {% if issued_invite_url %}
+        <section class="callout">
+          <h2>Invitation link</h2>
+          <p class="muted">Share this once. It is not stored and cannot be shown again.</p>
+          <code class="secret">{{ issued_invite_url }}</code>
+        </section>
+      {% endif %}
+
+      {% if issued_token %}
+        <section class="callout">
+          <h2>New API token</h2>
+          <p class="muted">Copy it now. Only a hash is stored.</p>
+          <code class="secret">{{ issued_token }}</code>
+        </section>
+      {% endif %}
+
+      <section>
+        <h2>Members</h2>
+        <table class="admin-table">
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for membership in memberships %}
+              <tr>
+                <td>{{ membership.user.get_username }}</td>
+                <td>{{ membership.get_role_display }}</td>
+                <td>{{ membership.get_status_display }}</td>
+                <td>
+                  <form method="post" action="{% url 'membership_status' workspace.slug %}" class="inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ membership.user_id }}">
+                    <label class="visually-hidden" for="status-{{ membership.id }}">Status</label>
+                    <select id="status-{{ membership.id }}" name="status">
+                      {% for value, label in membership.Status.choices %}
+                        <option value="{{ value }}" {% if membership.status == value %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit">Apply</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Invitations</h2>
+        <form method="post" action="{% url 'invitation_create' workspace.slug %}" class="inline-form">
+          {% csrf_token %}
+          <label class="visually-hidden" for="invite-email">Email</label>
+          <input id="invite-email" type="email" name="email" placeholder="person@example.com" required>
+          <label class="visually-hidden" for="invite-role">Role</label>
+          <select id="invite-role" name="role">
+            {% for role in invite_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}
+          </select>
+          <button class="primary" type="submit">Invite</button>
+        </form>
+
+        <table class="admin-table">
+          <thead><tr><th>Email</th><th>Role</th><th>State</th><th>Expires</th><th></th></tr></thead>
+          <tbody>
+            {% for invitation in invitations %}
+              <tr>
+                <td>{{ invitation.email }}</td>
+                <td>{{ invitation.role }}</td>
+                <td>
+                  {% if invitation.accepted_at %}accepted
+                  {% elif invitation.revoked_at %}revoked
+                  {% elif invitation.is_pending %}pending
+                  {% else %}expired{% endif %}
+                </td>
+                <td><time datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"M j, Y" }}</time></td>
+                <td>
+                  {% if invitation.is_pending %}
+                    <form method="post" action="{% url 'invitation_revoke' workspace.slug invitation.id %}">
+                      {% csrf_token %}
+                      <button type="submit">Revoke</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="muted">No invitations yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>API tokens</h2>
+        <form method="post" action="{% url 'api_token_create' workspace.slug %}" class="inline-form">
+          {% csrf_token %}
+          <label class="visually-hidden" for="token-name">Token name</label>
+          <input id="token-name" name="name" placeholder="deploy-bot" maxlength="120" required>
+          <label class="visually-hidden" for="token-scope">Scope</label>
+          <select id="token-scope" name="scope">
+            <option value="read">Read only</option>
+            <option value="write">Read and post</option>
+          </select>
+          <button class="primary" type="submit">Create token</button>
+        </form>
+
+        <table class="admin-table">
+          <thead><tr><th>Name</th><th>Prefix</th><th>Scope</th><th>Last used</th><th></th></tr></thead>
+          <tbody>
+            {% for token in tokens %}
+              <tr>
+                <td>{{ token.name }}</td>
+                <td><code>{{ token.prefix }}…</code></td>
+                <td>{{ token.get_scope_display }}</td>
+                <td>{{ token.last_used_at|default:"never" }}</td>
+                <td>
+                  {% if token.is_active %}
+                    <form method="post" action="{% url 'api_token_revoke' workspace.slug token.id %}">
+                      {% csrf_token %}
+                      <button type="submit">Revoke</button>
+                    </form>
+                  {% else %}
+                    <span class="muted">revoked</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="muted">No tokens yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Audit trail</h2>
+        <table class="admin-table">
+          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>
+          <tbody>
+            {% for event in events %}
+              <tr>
+                <td><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"M j, H:i" }}</time></td>
+                <td>{{ event.actor_label|default:"system" }}</td>
+                <td>{{ event.get_action_display }}</td>
+                <td>{{ event.target_label }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="muted">Nothing recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </section>
+</main>
+{% endblock %}

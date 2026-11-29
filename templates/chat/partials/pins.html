@@ -1,0 +1,24 @@
+<div id="pins-panel" class="pins-panel">
+  <h2>Pinned in #{{ room.name }}</h2>
+  {% if pins %}
+    <ol class="pins-list">
+      {% for message in pins %}
+        <li>
+          <a href="{% url 'room_detail' room.id %}#timeline-msg-{{ message.id }}">
+            <strong>{{ message.sender.get_username }}</strong>
+            <time datetime="{{ message.pinned_at|date:'c' }}">{{ message.pinned_at|date:"M j, H:i" }}</time>
+          </a>
+          <p>{{ message.body|truncatechars:200 }}</p>
+          <form method="post" action="{% url 'message_pin' message.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="pinned" value="0">
+            <input type="hidden" name="next" value="{% url 'room_detail' room.id %}">
+            <button type="submit" class="link">Unpin</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="muted">Nothing pinned yet.</p>
+  {% endif %}
+</div>

@@ -1,0 +1,9 @@
+{% comment %}Identical for every recipient, so it is rendered once and fanned out.{% endcomment %}
+<div id="presence" hx-swap-oob="true" class="presence" title="{{ names|join:', ' }}">
+  {% if names %}
+    <span class="presence-dot" aria-hidden="true"></span>
+    <span>{{ names|length }} online</span>
+  {% else %}
+    <span class="muted">No one else here</span>
+  {% endif %}
+</div>

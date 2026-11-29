@@ -1,0 +1,12 @@
+{% comment %}Rendered per recipient: the reader is always excluded.{% endcomment %}
+<div id="typing" hx-swap-oob="true" class="typing" aria-live="polite">
+  {% if names %}
+    {% if names|length == 1 %}
+      {{ names.0 }} is typing…
+    {% elif names|length == 2 %}
+      {{ names.0 }} and {{ names.1 }} are typing…
+    {% else %}
+      {{ names|length }} people are typing…
+    {% endif %}
+  {% endif %}
+</div>

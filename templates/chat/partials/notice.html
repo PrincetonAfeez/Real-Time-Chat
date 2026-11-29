@@ -1,0 +1,22 @@
+{% comment %}
+Replaces the whole #notice container out of band.
+
+An `innerHTML:` OOB swap would copy only this element's *children* into the
+target, silently dropping the class that tells the user (and the client) that
+this was an error - so the container itself is what gets swapped.
+
+The connection pill is owned by the client, which knows the socket's real
+state; the server only reports application-level outcomes.
+
+`data-client-message-id` lets the composer settle only on a correlated ack/error.
+{% endcomment %}
+<div
+  id="notice"
+  hx-swap-oob="true"
+  class="notice {{ kind }}"
+  data-kind="{{ kind }}"
+  {% if client_message_id %}data-client-message-id="{{ client_message_id }}"{% endif %}
+  {% if catchup %}data-catchup="{{ catchup }}"{% endif %}
+  aria-live="polite"
+  role="{% if kind == 'error' %}alert{% else %}status{% endif %}"
+>{{ message }}</div>

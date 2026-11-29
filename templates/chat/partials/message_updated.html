@@ -1,0 +1,5 @@
+{% comment %}
+Replace the timeline row. The open thread panel is synced client-side from the
+timeline copy so we do not emit missing-target OOB swaps when the thread is closed.
+{% endcomment %}
+{% include "chat/partials/message_row.html" with message=message oob=True surface="timeline" %}

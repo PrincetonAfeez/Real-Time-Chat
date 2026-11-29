@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel legal-doc">
+    <h1>Privacy Policy</h1>
+    <p class="muted">
+      This instance is operated by {{ operator_name }}. Contact {{ support_email }} for
+      privacy requests.{% if legal_last_updated %} Last updated {{ legal_last_updated }}.{% endif %}
+    </p>
+
+    <h2>What we store</h2>
+    <ul>
+      <li>Account data: username, email address, and password hash.</li>
+      <li>Content: messages, thread replies, reactions, and uploaded files.</li>
+      <li>Operational data: delivery cursors, read positions, and audit events.</li>
+    </ul>
+
+    <h2>What we do not store</h2>
+    <p>
+      Message bodies are never written to application logs, and errors reported to third-party
+      error tracking are sent without personally identifying data attached.
+    </p>
+
+    <h2>Retention</h2>
+    <p>
+      Each workspace may configure a message retention window. When it is reached, message
+      bodies, edit history, reactions, and attachments are destroyed; a numbered tombstone
+      remains so the room's message ordering stays intact.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+      You may request a copy of your data or its erasure by writing to {{ support_email }}.
+      Requests are identity-verified before they are actioned. Erasure deactivates and
+      pseudonymises the account, destroys uploads, and redacts message content.
+    </p>
+
+    <h2>Subprocessors</h2>
+    <p>
+      The service runs on infrastructure operated by {{ operator_name }}. The maintained
+      subprocessors list for this deployment is available from the operator on request.
+    </p>
+
+    <p><a href="{% url 'terms' %}">Terms of Service</a> · <a href="{% url 'login' %}">Back to sign in</a></p>
+  </section>
+</main>
+{% endblock %}

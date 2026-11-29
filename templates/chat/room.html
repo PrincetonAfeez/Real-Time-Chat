@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ room.name }} - PulseRoom{% endblock %}
+
+{% block body %}
+<main
+  class="app-shell{% if room.state != 'active' %} room-{{ room.state }}{% endif %}"
+  data-room-shell
+  data-room-id="{{ room.id }}"
+  data-current-user-id="{{ request.user.id }}"
+  data-current-username="{{ request.user.get_username }}"
+  data-can-send="{{ can_send|yesno:'true,false' }}"
+  data-send-capable="{{ send_capable|yesno:'true,false' }}"
+  data-can-moderate="{{ can_moderate|yesno:'true,false' }}"
+  data-attachment-max-bytes="{{ ATTACHMENT_MAX_BYTES }}"
+  hx-ext="ws"
+  ws-connect="/ws/workspaces/{{ room.workspace_id }}/rooms/{{ room.id }}/"
+>
+  {% include "chat/partials/sidebar.html" %}
+
+  <section class="room-surface">
+    <header class="room-header">
+      <div class="room-title">
+        <h1><span aria-hidden="true">#</span> {{ room.name }}</h1>
+        <p id="room-topic" class="muted">{{ room.topic }}</p>
+      </div>
+      <div class="room-header-right">
+        <div id="presence" class="presence"><span class="muted">…</span></div>
+        <div id="connection-state" class="connection-pill warn">Connecting</div>
+        <details class="room-menu">
+          <summary aria-label="Room settings">⋯</summary>
+          <div class="menu-body">
+            {% if is_member %}
+              <form method="post" action="{% url 'room_leave' room.id %}">
+                {% csrf_token %}
+                <button type="submit">Leave room</button>
+              </form>
+              <form method="post" action="{% url 'room_pin' room.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="pinned" value="1">
+                <button type="submit">Pin to top</button>
+              </form>
+              <form method="post" action="{% url 'room_pin' room.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="pinned" value="0">
+                <button type="submit">Unpin</button>
+              </form>
+            {% elif room.room_type == "public" %}
+              <form method="post" action="{% url 'room_join' room.id %}">
+                {% csrf_token %}
+                <button type="submit" class="primary">Join room</button>
+              </form>
+            {% endif %}
+
+            {% if can_moderate %}
+              <hr>
+              <form method="post" action="{% url 'room_update' room.id %}" class="stack">
+                {% csrf_token %}
+                <label for="room-name-input">Name</label>
+                <input id="room-name-input" name="name" value="{{ room.name }}" maxlength="140" required>
+                <label for="room-topic-input">Topic</label>
+                <input id="room-topic-input" name="topic" value="{{ room.topic }}" maxlength="240">
+                <button type="submit">Save</button>
+              </form>
+              <form method="post" action="{% url 'room_set_state' room.id %}" class="stack">
+                {% csrf_token %}
+                <label for="room-state-input">State</label>
+                <select id="room-state-input" name="state">
+                  {% for value, label in room.State.choices %}
+                    <option value="{{ value }}" {% if room.state == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit">Apply</button>
+              </form>
+              <hr>
+              <form method="post" action="{% url 'room_mute_member' room.id %}" class="stack">
+                {% csrf_token %}
+                <label for="mute-user">Mute member</label>
+                <select id="mute-user" name="user_id">
+                  {% for membership in members %}
+                    <option value="{{ membership.user_id }}">
+                      {{ membership.user.get_username }}{% if membership.active_mute %} (muted until {{ membership.muted_until|date:"H:i" }}){% endif %}
+                    </option>
+                  {% endfor %}
+                </select>
+                {% if members_truncated %}
+                  <p class="muted">Showing first {{ member_menu_limit }} members by username.</p>
+                {% endif %}
+                <label for="mute-minutes">Minutes (0 clears)</label>
+                <input id="mute-minutes" name="minutes" type="number" min="0" max="525600" value="60">
+                <button type="submit">Apply mute</button>
+              </form>
+            {% endif %}
+          </div>
+        </details>
+      </div>
+    </header>
+
+    {% include "chat/partials/flash.html" %}
+    <div id="notice" class="notice" aria-live="polite"></div>
+    <div
+      id="room-state"
+      hidden
+      data-room-state="{{ room.state }}"
+      data-room-id="{{ room.id }}"
+      {% if self_muted_until %}
+        data-muted-user-id="{{ request.user.id }}"
+        data-muted-until="{{ self_muted_until|date:'c' }}"
+      {% endif %}
+    ></div>
+
+    <section id="message-list" class="message-list" aria-label="Messages" tabindex="0">
+      {% include "chat/partials/history_sentinel.html" %}
+      {% for message in room_messages %}
+        {% include "chat/partials/message_row.html" with message=message surface="timeline" %}
+      {% empty %}
+        <p class="muted empty-room">No messages yet. Say something.</p>
+      {% endfor %}
+    </section>
+
+    <div id="typing" class="typing" aria-live="polite"></div>
+
+    {# Always render the composer shell so live unmute/unlock can reveal it. #}
+    <form
+      id="composer"
+      class="composer"
+      ws-send
+      data-upload-url="{% url 'attachment_upload' room.id %}"
+      {% if not can_send %}hidden{% endif %}
+    >
+      <input type="hidden" name="type" value="message.send">
+      <input type="hidden" name="client_message_id" id="client-message-id">
+      <div id="attachment-tray" class="attachment-tray" aria-live="polite"></div>
+      <label class="visually-hidden" for="message-body">Message {{ room.name }}</label>
+      <textarea
+        name="body"
+        id="message-body"
+        rows="2"
+        maxlength="{{ MESSAGE_MAX_BODY_CHARS }}"
+        placeholder="Message #{{ room.name }} — @mention someone"
+        {% if not can_send %}disabled{% endif %}
+      ></textarea>
+      <div class="composer-actions">
+        <label class="attach-button" for="attachment-input" title="Attach a file">📎
+          <span class="visually-hidden">Attach a file</span>
+        </label>
+        <input id="attachment-input" type="file" multiple hidden {% if not can_send %}disabled{% endif %}>
+        <button class="primary" type="submit" {% if not can_send %}disabled{% endif %}>Send</button>
+      </div>
+    </form>
+    <div id="composer-status" class="composer composer-disabled" {% if can_send %}hidden{% endif %}>
+      <p class="muted" id="composer-status-text">
+        {% if self_muted_until %}You are muted until {{ self_muted_until|date:"H:i" }}.
+        {% elif room.state == "archived" %}This room is archived.
+        {% elif room.state == "locked" %}This room is locked to moderators.
+        {% else %}You have read-only access to this room.{% endif %}
+      </p>
+    </div>
+
+    {# Always present so muted moderators can still pin/delete. #}
+    <form id="action-form" class="visually-hidden" ws-send aria-hidden="true">
+      <input type="hidden" name="type" value="">
+      <input type="hidden" name="message_id" value="">
+      <input type="hidden" name="emoji" value="">
+      <input type="hidden" name="body" value="">
+    </form>
+  </section>
+
+  {% include "chat/partials/thread_panel.html" with open=False %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/app.js' %}" defer></script>
+{% endblock %}

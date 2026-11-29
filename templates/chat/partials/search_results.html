@@ -1,0 +1,22 @@
+{% if results.query|length < 2 %}
+  <p class="muted">Type at least two characters to search.</p>
+{% elif not results %}
+  <p class="muted">No messages match “{{ results.query }}”.</p>
+{% else %}
+  <p class="muted">
+    {{ results.messages|length }} result{{ results.messages|length|pluralize }}
+    {% if results.truncated %}(showing the most recent){% endif %}
+  </p>
+  <ol class="search-results">
+    {% for message in results.messages %}
+      <li>
+        <a href="{% url 'room_detail' message.room_id %}#timeline-msg-{{ message.id }}">
+          <span class="search-room">#{{ message.room.name }}</span>
+          <span class="search-author">{{ message.sender.get_username }}</span>
+          <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"M j, Y H:i" }}</time>
+        </a>
+        <p>{{ message.body|truncatechars:280 }}</p>
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}

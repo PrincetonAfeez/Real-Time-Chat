@@ -1,0 +1,15 @@
+{% comment %}
+A thread reply belongs in the thread panel, not in the room's main timeline -
+otherwise every side conversation interleaves with the room and the "N replies"
+chip on the root becomes meaningless.
+{% endcomment %}
+{% if message.parent_id %}
+  <div hx-swap-oob="beforeend:#thread-body">
+    {% include "chat/partials/message_row.html" with message=message surface="thread" %}
+  </div>
+{% else %}
+  <div class="empty-room" hx-swap-oob="delete:.empty-room"></div>
+  <div hx-swap-oob="beforeend:#message-list">
+    {% include "chat/partials/message_row.html" with message=message surface="timeline" %}
+  </div>
+{% endif %}

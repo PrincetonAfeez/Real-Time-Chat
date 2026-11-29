@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Recovery codes - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel legal-doc">
+    <h1>{{ heading }}</h1>
+    <p class="callout">
+      Save these recovery codes somewhere safe. Each one works <strong>once</strong> if you lose
+      your authenticator. They are shown now and never again.
+    </p>
+    <ul class="recovery-codes">
+      {% for code in recovery_codes %}
+        <li><code>{{ code }}</code></li>
+      {% endfor %}
+    </ul>
+    <p><a href="{% url 'mfa_setup' %}">Done</a> · <a href="{% url 'home' %}">Back to your rooms</a></p>
+  </section>
+</main>
+{% endblock %}

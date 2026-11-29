@@ -1,0 +1,9 @@
+<a
+  id="inbox-badge"
+  hx-swap-oob="true"
+  class="inbox-link{% if unread_notifications %} has-unread{% endif %}"
+  href="{% url 'inbox' %}"
+  title="{{ unread_notifications }} unread notification{{ unread_notifications|pluralize }}"
+>
+  Inbox{% if unread_notifications %} <span class="badge">{{ unread_notifications }}</span>{% endif %}
+</a>

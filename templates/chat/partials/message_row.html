@@ -1,0 +1,102 @@
+{% comment %}
+One message row. Rendered both server-side on page load and inside broadcast
+fragments, so it must not depend on `request`: the same HTML goes to every
+member of the room. Per-user affordances are gated client-side and re-checked
+server-side on every action.
+
+`oob=True` turns the row into an out-of-band replacement of itself.
+`surface` is `timeline` (default) or `thread` so the same logical message can
+appear in both panels without duplicating element ids.
+{% endcomment %}
+<article
+  {% if oob %}hx-swap-oob="outerHTML:#{% if surface == 'thread' %}thread{% else %}timeline{% endif %}-msg-{{ message.id }}"{% endif %}
+  id="{% if surface == 'thread' %}thread{% else %}timeline{% endif %}-msg-{{ message.id }}"
+  class="message{% if message.is_tombstone %} tombstone{% endif %}"
+  data-message-id="{{ message.id }}"
+  data-client-message-id="{{ message.client_message_id }}"
+  data-sender-id="{{ message.sender_id }}"
+  data-parent-id="{{ message.parent_id|default_if_none:'' }}"
+  data-seq="{{ message.commit_seq }}"
+  data-state-seq="{{ message.room_state_seq }}"
+  data-raw-body="{{ message.body }}"
+  data-pinned="{% if message.pinned_at %}1{% else %}0{% endif %}"
+>
+  <div class="avatar" aria-hidden="true">{{ message.sender.get_username|first|upper }}</div>
+  <div class="message-body">
+    <div class="message-meta">
+      <strong>{{ message.sender.get_username }}</strong>
+      <time datetime="{{ message.created_at|date:'c' }}" title="{{ message.created_at|date:'r' }}">
+        {{ message.created_at|date:"M j, H:i" }}
+      </time>
+      {% if message.is_edited %}<span class="tag">edited</span>{% endif %}
+      {% if message.status == "hidden" %}<span class="tag">hidden</span>{% endif %}
+      {% if message.pinned_at %}<span class="tag pinned" title="Pinned">📌 pinned</span>{% endif %}
+    </div>
+
+    {% if message.is_tombstone %}
+      <p class="message-text muted">This message was removed.</p>
+    {% else %}
+      <p class="message-text">{{ message.body|linebreaksbr }}</p>
+    {% endif %}
+
+    {% if not message.is_tombstone %}
+      {% with files=message.attachments.all %}
+        {% if files %}
+          <div class="attachments">
+            {% for attachment in files %}
+              {% if attachment.is_image %}
+                <a href="{% url 'attachment_download' attachment.id %}" class="attachment-image">
+                  <img
+                    src="{% url 'attachment_download' attachment.id %}"
+                    alt="{{ attachment.original_name }}"
+                    loading="lazy"
+                  >
+                </a>
+              {% else %}
+                <a href="{% url 'attachment_download' attachment.id %}" class="attachment-file" download>
+                  📎 {{ attachment.original_name }} <span class="muted">{{ attachment.human_size }}</span>
+                </a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+    {% endif %}
+
+    {% with summary=message.reaction_summary %}
+      {% if summary %}
+        <div class="reactions">
+          {% for item in summary %}
+            <button
+              type="button"
+              class="reaction-chip"
+              data-action="react"
+              data-emoji="{{ item.emoji }}"
+              aria-label="React with {{ item.emoji }}"
+            >{{ item.emoji }} <span>{{ item.count }}</span></button>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if message.reply_count and not message.parent_id %}
+      <button type="button" class="thread-chip" data-action="thread">
+        {{ message.reply_count }} repl{{ message.reply_count|pluralize:"y,ies" }}
+        {% if message.last_reply_at %}
+          <span class="muted">· last {{ message.last_reply_at|timesince }} ago</span>
+        {% endif %}
+      </button>
+    {% endif %}
+
+    <div class="message-actions">
+      <button type="button" data-action="react" data-emoji="👍" title="React" hidden>👍</button>
+      <button type="button" data-action="react" data-emoji="🎉" title="React" hidden>🎉</button>
+      <button type="button" data-action="thread" title="Reply in thread" hidden>Reply</button>
+      <button type="button" data-action="pin" title="Pin or unpin" hidden>
+        {% if message.pinned_at %}Unpin{% else %}Pin{% endif %}
+      </button>
+      <button type="button" data-action="edit" title="Edit" hidden>Edit</button>
+      <button type="button" data-action="delete" title="Delete" hidden>Delete</button>
+    </div>
+  </div>
+</article>

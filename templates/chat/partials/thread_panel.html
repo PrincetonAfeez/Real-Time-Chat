@@ -1,0 +1,57 @@
+{% comment %}
+Replaces the whole thread aside out of band.
+
+`#thread-body` is rendered even when the panel is closed: live replies are
+broadcast to every member of the room and target it by id, and htmx logs an
+error for an out-of-band swap whose target is missing. `data-thread-root` lets
+the client discard replies that belong to a different thread.
+{% endcomment %}
+<aside id="thread-panel" hx-swap-oob="true" class="thread-panel" {% if not open %}hidden{% endif %}>
+  {% if open and root %}
+    <header class="thread-header">
+      <h2>Thread</h2>
+      <button type="button" class="link" data-thread-close>Close</button>
+    </header>
+  {% endif %}
+
+  <div class="thread-body" id="thread-body" data-thread-root="{% if open and root %}{{ root.id }}{% endif %}">
+    {% if open and root %}
+      {% include "chat/partials/message_row.html" with message=root surface="thread" %}
+      <div class="thread-divider">
+        {{ root.reply_count }} repl{{ root.reply_count|pluralize:"y,ies" }}
+      </div>
+      {% if truncated %}
+        <p class="muted">Showing the newest {{ reply_limit }} replies.</p>
+      {% endif %}
+      {% for message in replies %}
+        {% include "chat/partials/message_row.html" with message=message surface="thread" %}
+      {% empty %}
+        <p class="muted">No replies yet.</p>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  {% if open and root %}
+    {# Always render so live unmute can reveal it; hide when send is blocked. #}
+    <form
+      id="thread-composer"
+      class="composer"
+      ws-send
+      {% if not can_send %}hidden{% endif %}
+    >
+      <input type="hidden" name="type" value="message.send">
+      <input type="hidden" name="parent_id" value="{{ root.id }}">
+      <input type="hidden" name="client_message_id" id="thread-client-message-id">
+      <label class="visually-hidden" for="thread-body-input">Reply in thread</label>
+      <textarea
+        name="body"
+        id="thread-body-input"
+        rows="2"
+        placeholder="Reply…"
+        required
+        {% if not can_send %}disabled{% endif %}
+      ></textarea>
+      <button class="primary" type="submit" {% if not can_send %}disabled{% endif %}>Reply</button>
+    </form>
+  {% endif %}
+</aside>

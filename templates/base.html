@@ -1,0 +1,20 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="same-origin">
+    <title>{% block title %}PulseRoom{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {# Vendored rather than CDN-loaded: a third-party outage must not take the
+       product down, and there is no cross-origin script to be tampered with. #}
+    <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+    <script src="{% static 'vendor/htmx-ext-ws.js' %}" defer></script>
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    {% block body %}{% endblock %}
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

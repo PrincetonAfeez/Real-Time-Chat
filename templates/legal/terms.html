@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Terms of Service - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel legal-doc">
+    <h1>Terms of Service</h1>
+    <p class="muted">
+      These terms apply to the PulseRoom instance operated by {{ operator_name }}.
+      Questions: {{ support_email }}.{% if legal_last_updated %} Last updated {{ legal_last_updated }}.{% endif %}
+    </p>
+
+    <h2>1. The service</h2>
+    <p>
+      PulseRoom provides real-time workspace messaging. Access is granted per workspace by a
+      workspace owner or administrator.
+    </p>
+
+    <h2>2. Your account</h2>
+    <p>
+      You are responsible for activity under your account and for keeping your credentials
+      secret. Notify us at {{ support_email }} if you believe an account has been compromised.
+      Where required by the operator, accounts must use two-factor authentication.
+    </p>
+
+    <h2>3. Acceptable use</h2>
+    <p>
+      Do not use the service to distribute malware, to harass others, or to store content you
+      have no right to store. Workspace administrators may remove content and revoke access.
+    </p>
+
+    <h2>4. Content ownership</h2>
+    <p>
+      Messages and files belong to the customer whose workspace they were posted in. We process
+      them to operate the service and for no other purpose.
+    </p>
+
+    <h2>5. Availability</h2>
+    <p>
+      Service targets may be published by {{ operator_name }}. These terms do not themselves
+      constitute a contractual service level agreement unless the operator separately agrees one.
+    </p>
+
+    <h2>6. Termination</h2>
+    <p>
+      Either party may end the relationship at any time. On termination, workspace data is
+      retained per the published retention policy and then removed.
+    </p>
+
+    <p><a href="{% url 'privacy' %}">Privacy Policy</a> · <a href="{% url 'login' %}">Back to sign in</a></p>
+  </section>
+</main>
+{% endblock %}

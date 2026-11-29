@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Join {{ invitation.workspace.name }} · PulseRoom{% endblock %}
+
+{% block content %}
+<section class="auth-panel">
+  <h1>Join {{ invitation.workspace.name }}</h1>
+  <p class="muted">
+    You were invited as <strong>{{ invitation.role }}</strong>
+    {% if invitation.email %}for {{ invitation.email }}{% endif %}.
+  </p>
+  <form method="post" action="{% url 'invitation_accept' token %}">
+    {% csrf_token %}
+    <button type="submit" class="primary">Accept invitation</button>
+    <a class="link" href="{% url 'home' %}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

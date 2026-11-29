@@ -1,0 +1,4 @@
+{% include "chat/partials/history_sentinel.html" %}
+{% for message in room_messages %}
+  {% include "chat/partials/message_row.html" with message=message surface="timeline" %}
+{% endfor %}

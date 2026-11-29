@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Not available - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="empty-state">
+  <h1>You do not have access</h1>
+  <p class="muted">This room or workspace is not available to your account.</p>
+  <p><a href="{% url 'home' %}">Back to your rooms</a></p>
+</main>
+{% endblock %}

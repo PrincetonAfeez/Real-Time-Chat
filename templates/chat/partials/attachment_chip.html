@@ -1,0 +1,7 @@
+{% comment %}Returned by the upload endpoint and appended to the composer tray.{% endcomment %}
+<span class="attachment-chip" data-attachment-id="{{ attachment.id }}">
+  <input type="hidden" name="attachment_ids" value="{{ attachment.id }}">
+  <span class="attachment-name">{{ attachment.original_name }}</span>
+  <span class="muted">{{ attachment.human_size }}</span>
+  <button type="button" class="link" data-remove-attachment aria-label="Remove {{ attachment.original_name }}">×</button>
+</span>

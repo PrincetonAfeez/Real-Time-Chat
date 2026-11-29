@@ -1,0 +1,16 @@
+{% if has_more and oldest_seq %}
+  <div
+    id="history-sentinel"
+    class="history-sentinel"
+    hx-get="{% url 'history_fragment' room.id %}?before={{ oldest_seq }}"
+    hx-target="this"
+    hx-swap="outerHTML"
+    {# Click-only on purpose: an `intersect` trigger fires while the list is
+       still scrolled to the top on first paint, so every room open would eagerly
+       pull a second page nobody asked for. #}
+    hx-trigger="click"
+    hx-indicator="#history-sentinel"
+  >
+    <button type="button" class="link">Load older messages</button>
+  </div>
+{% endif %}

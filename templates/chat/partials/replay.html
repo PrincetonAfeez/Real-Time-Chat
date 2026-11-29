@@ -1,0 +1,12 @@
+{% comment %}
+Catch-up frame. New commits append; rows already below the commit watermark
+(state-only dirty: edits/pins/reactions) replace in place so we do not rely on
+client dedupe alone.
+{% endcomment %}
+{% for message in messages %}
+  {% if message.commit_seq > commit_lower_bound %}
+    {% include "chat/partials/message_created.html" with message=message %}
+  {% else %}
+    {% include "chat/partials/message_row.html" with message=message oob=True surface="timeline" %}
+  {% endif %}
+{% endfor %}

@@ -1,0 +1,13 @@
+{% comment %}
+Signals live clients that room state (archive/lock) or a mute changed.
+app.js reads these data attributes and refreshes composer/moderation affordances.
+{% endcomment %}
+<div
+  id="room-state"
+  hx-swap-oob="true"
+  hidden
+  data-room-state="{{ room.state }}"
+  data-room-id="{{ room.id }}"
+  {% if muted_user_id %}data-muted-user-id="{{ muted_user_id }}"{% endif %}
+  {% if muted_until %}data-muted-until="{{ muted_until|date:'c' }}"{% endif %}
+></div>

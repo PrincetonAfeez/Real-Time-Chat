@@ -1,0 +1,69 @@
+{% comment %}Shared app chrome: room list, search entry point, inbox badge.{% endcomment %}
+<aside class="sidebar">
+  <div class="brand">
+    <span>PulseRoom</span>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" title="Sign out">Sign out</button>
+    </form>
+  </div>
+
+  {% if workspace %}<div class="workspace-name">{{ workspace.name }}</div>{% endif %}
+
+  <form class="sidebar-search" method="get" action="{% url 'search' %}" role="search">
+    <label class="visually-hidden" for="sidebar-q">Search messages</label>
+    <input id="sidebar-q" type="search" name="q" placeholder="Search messages" value="{{ results.query|default:'' }}">
+  </form>
+
+  <a
+    id="inbox-badge"
+    class="inbox-link{% if unread_notifications %} has-unread{% endif %}"
+    href="{% url 'inbox' %}"
+    title="{{ unread_notifications|default:0 }} unread notification{{ unread_notifications|default:0|pluralize }}"
+  >
+    Inbox{% if unread_notifications %} <span class="badge">{{ unread_notifications }}</span>{% endif %}
+  </a>
+
+  {% if workspace and is_workspace_admin %}
+    <a class="inbox-link" href="{% url 'workspace_admin' workspace.slug %}">Workspace admin</a>
+  {% endif %}
+  <a class="inbox-link" href="{% url 'mfa_setup' %}">Security</a>
+
+  <nav class="room-list" aria-label="Rooms">
+    {% for listed_room in rooms %}
+      <a
+        class="{% if room and listed_room.id == room.id %}active{% endif %}"
+        href="{% url 'room_detail' listed_room.id %}"
+        {% if room and listed_room.id == room.id %}aria-current="page"{% endif %}
+      >
+        <span class="hash" aria-hidden="true">{% if listed_room.room_type == "dm" %}@{% else %}#{% endif %}</span>
+        <span class="room-name">{{ listed_room.name }}</span>
+        {% if listed_room.is_pinned %}<span class="pin" title="Pinned" aria-hidden="true">★</span>{% endif %}
+        {% if not room or listed_room.id != room.id %}
+          {% if listed_room.unread_count %}
+            <span class="badge" title="{{ listed_room.unread_count }} unread">{{ listed_room.unread_count }}</span>
+          {% endif %}
+        {% endif %}
+      </a>
+    {% empty %}
+      <p class="muted">No rooms yet.</p>
+    {% endfor %}
+  </nav>
+
+  <details class="new-room">
+    <summary>New room</summary>
+    <form method="post" action="{% url 'room_create' %}" class="stack">
+      {% csrf_token %}
+      <label class="visually-hidden" for="new-room-name">Room name</label>
+      <input id="new-room-name" name="name" maxlength="140" placeholder="team-updates" required>
+      <label class="visually-hidden" for="new-room-topic">Topic</label>
+      <input id="new-room-topic" name="topic" maxlength="240" placeholder="What is it for?">
+      <label class="visually-hidden" for="new-room-type">Visibility</label>
+      <select id="new-room-type" name="room_type">
+        <option value="public">Public</option>
+        <option value="private">Private</option>
+      </select>
+      <button class="primary" type="submit">Create</button>
+    </form>
+  </details>
+</aside>

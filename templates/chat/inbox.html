@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Inbox - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="app-shell">
+  {% include "chat/partials/sidebar.html" %}
+
+  <section class="room-surface page-surface">
+    <header class="room-header">
+      <div>
+        <h1>Inbox</h1>
+        <p class="muted">Mentions and replies addressed to you.</p>
+      </div>
+      {% if unread_notifications %}
+        <form method="post" action="{% url 'inbox_mark_read' %}">
+          {% csrf_token %}
+          <button type="submit">Mark all read</button>
+        </form>
+      {% endif %}
+    </header>
+
+    {% include "chat/partials/flash.html" %}
+
+    <div class="page-body">
+      <ol class="inbox-list">
+        {% for notification in notifications %}
+          <li class="inbox-item{% if not notification.is_read %} unread{% endif %}">
+            <div class="inbox-meta">
+              <span class="tag">{{ notification.get_kind_display }}</span>
+              <a href="{% url 'room_detail' notification.room_id %}#timeline-msg-{{ notification.message_id }}">
+                #{{ notification.room.name }}
+              </a>
+              <span class="muted">
+                from {{ notification.actor.get_username|default:"PulseRoom" }} ·
+                <time datetime="{{ notification.created_at|date:'c' }}">
+                  {{ notification.created_at|timesince }} ago
+                </time>
+              </span>
+            </div>
+            <p>
+              {% if notification.message and not notification.message.is_tombstone %}
+                {{ notification.message.body|truncatechars:280 }}
+              {% else %}
+                <span class="muted">That message is no longer available.</span>
+              {% endif %}
+            </p>
+          </li>
+        {% empty %}
+          <li class="muted">Nothing here yet.</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Verify - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel">
+    <h1>Two-step verification</h1>
+    <p class="muted">Enter the 6-digit code from your authenticator app.</p>
+
+    {% if error %}<p class="flash-item error">{{ error }}</p>{% endif %}
+
+    <form method="post" action="{% url 'mfa_challenge' %}" class="stack">
+      {% csrf_token %}
+      {% if recovery %}<input type="hidden" name="mode" value="recovery">{% endif %}
+      <label class="visually-hidden" for="token">Verification code</label>
+      <input
+        id="token"
+        name="token"
+        inputmode="{% if recovery %}text{% else %}numeric{% endif %}"
+        autocomplete="one-time-code"
+        placeholder="{% if recovery %}recovery code{% else %}123456{% endif %}"
+        autofocus
+        required
+      >
+      <button class="primary" type="submit">Verify</button>
+    </form>
+
+    <form method="post" action="{% url 'mfa_challenge' %}" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="{% if recovery %}totp{% else %}recovery{% endif %}">
+      <input type="hidden" name="token" value="">
+      <button type="submit" class="link">
+        {% if recovery %}Use your authenticator instead{% else %}Use a recovery code instead{% endif %}
+      </button>
+    </form>
+  </section>
+</main>
+{% endblock %}

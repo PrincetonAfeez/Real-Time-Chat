@@ -1,0 +1,25 @@
+{% comment %}
+Rendered with an empty context by Django's default 500 handler - it must not
+reference template tags that require context processors, and it must not depend
+on a stylesheet that may itself be part of why the request failed.
+
+No inline `style` attribute: the Content-Security-Policy forbids them, and an
+error page that trips the policy is a worse error page. No stylesheet either -
+under manifest static storage the unhashed path 404s, and an unstyled error page
+that renders beats a styled one that cannot.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Something went wrong - PulseRoom</title>
+  </head>
+  <body>
+    <main class="empty-state">
+      <h1>Something went wrong</h1>
+      <p>The error has been logged. Please try again in a moment.</p>
+      <p><a href="/">Back to PulseRoom</a></p>
+    </main>
+  </body>
+</html>

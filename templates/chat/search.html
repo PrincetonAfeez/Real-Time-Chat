@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Search - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="app-shell">
+  {% include "chat/partials/sidebar.html" %}
+
+  <section class="room-surface page-surface">
+    <header class="room-header">
+      <div>
+        <h1>Search</h1>
+        <p class="muted">
+          {% if room %}Scoped to #{{ room.name }}{% else %}Across every room you can read{% endif %}
+        </p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <form method="get" action="{% url 'search' %}" class="search-form" role="search">
+        <label class="visually-hidden" for="q">Search messages</label>
+        <input id="q" type="search" name="q" value="{{ results.query }}" placeholder="Search messages" autofocus>
+        {% if room %}<input type="hidden" name="room" value="{{ room.id }}">{% endif %}
+        <button class="primary" type="submit">Search</button>
+      </form>
+
+      {% include "chat/partials/search_results.html" %}
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel">
+    <h1>PulseRoom</h1>
+    <p>Sign in to your workspace.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+    <p class="muted legal-links">
+      By signing in you accept the
+      <a href="{% url 'terms' %}">Terms of Service</a> and
+      <a href="{% url 'privacy' %}">Privacy Policy</a>.
+    </p>
+  </section>
+</main>
+{% endblock %}

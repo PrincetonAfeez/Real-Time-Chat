@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Two-factor authentication - PulseRoom{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+  <section class="login-panel legal-doc">
+    <h1>Two-factor authentication</h1>
+
+    {% if error %}<p class="flash-item error">{{ error }}</p>{% endif %}
+
+    {% if enabled %}
+      <p>Two-factor authentication is <strong>on</strong> for your account.</p>
+      <p class="muted">
+        {{ device.unused_recovery_code_count }} recovery code{{ device.unused_recovery_code_count|pluralize }}
+        remaining.
+      </p>
+
+      <h2>Regenerate recovery codes</h2>
+      <form method="post" action="{% url 'mfa_regenerate_recovery' %}" class="stack">
+        {% csrf_token %}
+        <label for="regen-token">Current code</label>
+        <input id="regen-token" name="token" inputmode="numeric" autocomplete="one-time-code" required>
+        <button type="submit">Regenerate</button>
+      </form>
+
+      <h2>Turn off</h2>
+      <form method="post" action="{% url 'mfa_disable' %}" class="stack">
+        {% csrf_token %}
+        <label for="disable-token">Current code (or a recovery code)</label>
+        <input id="disable-token" name="token" autocomplete="one-time-code" required>
+        <button type="submit">Disable two-factor authentication</button>
+      </form>
+
+    {% elif secret %}
+      <p>Add PulseRoom to your authenticator app, then enter the code it shows.</p>
+      <ol>
+        <li>Open your authenticator (Google Authenticator, 1Password, Authy, …).</li>
+        <li>Scan the QR code, or enter this secret manually:</li>
+      </ol>
+      <code class="secret">{{ secret }}</code>
+      <p class="muted">Setup link (for apps that accept one): <code class="secret">{{ provisioning_uri }}</code></p>
+
+      <form method="post" action="{% url 'mfa_confirm' %}" class="stack">
+        {% csrf_token %}
+        <label for="confirm-token">Code from your app</label>
+        <input id="confirm-token" name="token" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+        <button class="primary" type="submit">Turn on two-factor authentication</button>
+      </form>
+
+    {% else %}
+      <p>Protect your account with a time-based code from an authenticator app.</p>
+      <form method="post" action="{% url 'mfa_setup' %}" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start">
+        <button class="primary" type="submit">Set up two-factor authentication</button>
+      </form>
+    {% endif %}
+
+    <p><a href="{% url 'home' %}">Back to your rooms</a></p>
+  </section>
+</main>
+{% endblock %}

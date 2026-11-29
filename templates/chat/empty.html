@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}PulseRoom{% endblock %}
+
+{% block body %}
+<main class="empty-state">
+  <h1>PulseRoom</h1>
+  {% include "chat/partials/flash.html" %}
+  {% if workspace %}
+    <p>You are in <strong>{{ workspace.name }}</strong> but have no rooms yet.</p>
+    <form method="post" action="{% url 'room_create' %}" class="stack">
+      {% csrf_token %}
+      <label for="first-room-name">Create your first room</label>
+      <input id="first-room-name" name="name" maxlength="140" placeholder="general" required>
+      <button class="primary" type="submit">Create room</button>
+    </form>
+  {% else %}
+    <p>No workspace is available for your account yet. Ask an administrator for an invitation.</p>
+  {% endif %}
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">Sign out</button>
+  </form>
+</main>
+{% endblock %}
