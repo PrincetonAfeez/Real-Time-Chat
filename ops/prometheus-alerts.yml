@@ -1,0 +1,120 @@
+# Prometheus alerting rules for PulseRoom.
+#
+# These assume:
+#   * a blackbox exporter probing /readyz from outside the cluster
+#   * a log-derived counter pipeline (Loki/promtail, Vector, or equivalent) exporting
+#     `pulseroom_log_entries_total` from the JSON log stream in docs/runbooks/observability.md
+#   * optional node/textfile collectors scraping marker files written by the compose
+#     `maintenance` loop (`/tmp/pulseroom_verify_integrity_failed_at`,
+#     `/tmp/pulseroom_maintenance_last_success_at`)
+#
+# Only the rules with `page: "true"` should reach a human out of hours. See
+# docs/runbooks/on-call.md - an on-call rotation that pages on non-actionable alerts stops being
+# answered.
+
+groups:
+  - name: pulseroom-availability
+    interval: 30s
+    rules:
+      - alert: PulseRoomDown
+        expr: probe_success{job="pulseroom-readyz"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          page: "true"
+        annotations:
+          summary: "PulseRoom /readyz is failing from outside the cluster"
+          description: >-
+            The external readiness probe has failed for more than a minute. Customers cannot use
+            the product. Runbook: docs/runbooks/incident-response.md
+          runbook: docs/runbooks/incident-response.md
+
+      - alert: PulseRoomReadinessFlapping
+        expr: changes(probe_success{job="pulseroom-readyz"}[10m]) > 6
+        labels:
+          severity: critical
+          page: "true"
+        annotations:
+          summary: "PulseRoom readiness is flapping"
+          description: >-
+            /readyz has changed state more than three times in ten minutes. A dependency is
+            unstable; check the `checks` object in the probe body to see which.
+
+  - name: pulseroom-errors
+    interval: 30s
+    rules:
+      - alert: PulseRoomErrorSpike
+        expr: |
+          sum(rate(pulseroom_log_entries_total{level="ERROR"}[5m]))
+            > 10 * sum(rate(pulseroom_log_entries_total{level="ERROR"}[1h] offset 1h))
+        for: 5m
+        labels:
+          severity: critical
+          page: "true"
+        annotations:
+          summary: "Error rate is 10x the hourly baseline"
+          description: >-
+            Correlate by request_id in the log stream. If it started at a deploy, roll back
+            (docs/runbooks/deployment.md) or flip the relevant FEATURE_* flag off.
+
+      - alert: PulseRoomBroadcastFailures
+        expr: sum(rate(pulseroom_log_entries_total{logger="pulseroom.messages", event="realtime broadcast failed"}[1m])) > 10
+        for: 2m
+        labels:
+          severity: critical
+          page: "true"
+        annotations:
+          summary: "Post-commit broadcasts are failing"
+          description: >-
+            Messages are still committing, but live fan-out is degraded - Redis is likely
+            unreachable. Clients recover on reconnect, so this is not data loss.
+
+  - name: pulseroom-abuse
+    interval: 1m
+    rules:
+      - alert: PulseRoomLoginThrottleSpike
+        expr: sum(rate(pulseroom_log_entries_total{logger="pulseroom.auth", event="login throttled"}[5m])) * 60 > 100
+        for: 5m
+        labels:
+          severity: warning
+          page: "false"
+        annotations:
+          summary: "Sign-in throttling is firing frequently"
+          description: "Likely credential stuffing. Check source addresses before widening limits."
+
+      - alert: PulseRoomApiRateLimitSpike
+        expr: sum(rate(pulseroom_log_entries_total{logger="pulseroom.api", event="rate limited"}[10m])) > 5
+        for: 10m
+        labels:
+          severity: warning
+          page: "false"
+        annotations:
+          summary: "API rate limiting is firing frequently"
+          description: "One integration is over its budget, or the limit is set too low."
+
+  - name: pulseroom-maintenance
+    interval: 15m
+    rules:
+      - alert: PulseRoomIntegrityCheckFailing
+        # Textfile/node exporter: gauge is 1 while /tmp/pulseroom_verify_integrity_failed_at exists.
+        expr: pulseroom_verify_integrity_failed == 1
+        labels:
+          severity: critical
+          page: "true"
+        annotations:
+          summary: "Room sequence invariants are violated"
+          description: >-
+            A room's counters are behind its messages, or a commit_seq is duplicated. The next
+            send in that room may collide. Runbook: docs/runbooks/disaster-recovery.md
+
+      - alert: PulseRoomSweepsNotRunning
+        expr: time() - pulseroom_maintenance_last_success_timestamp_seconds > 172800
+        labels:
+          severity: warning
+          page: "false"
+        annotations:
+          summary: "Daily maintenance has not succeeded in 48 hours"
+          description: >-
+            Delivery cursors and orphan attachments grow without bound while the sweeps are not
+            running. See docs/runbooks/scheduled-jobs.md. Export the mtime of
+            /tmp/pulseroom_maintenance_last_success_at as this gauge.

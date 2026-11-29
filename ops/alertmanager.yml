@@ -1,0 +1,43 @@
+# Minimal Alertmanager config: page-labelled PulseRoom alerts → a human.
+# Replace the webhook URL (or email_configs) with your paging vendor.
+#
+# Wire Prometheus with:
+#   alerting:
+#     alertmanagers:
+#       - static_configs: [{ targets: ["alertmanager:9093"] }]
+#   rule_files: [ops/prometheus-alerts.yml]
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: pulseroom-oncall
+  group_by: [alertname, page]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 2h
+  routes:
+    - matchers:
+        - page="true"
+      receiver: pulseroom-oncall
+      continue: false
+    - matchers:
+        - page="false"
+      receiver: pulseroom-ticket
+      repeat_interval: 24h
+
+receivers:
+  - name: pulseroom-oncall
+    # Operator: set one of webhook_configs / email_configs / pagerduty_configs.
+    webhook_configs:
+      - url: "http://127.0.0.1:9093/placeholder-replace-with-pager"
+        send_resolved: true
+  - name: pulseroom-ticket
+    webhook_configs:
+      - url: "http://127.0.0.1:9093/placeholder-replace-with-ticket-queue"
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [alertname]
