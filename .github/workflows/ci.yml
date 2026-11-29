@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pulseroom
+          POSTGRES_USER: pulseroom
+          POSTGRES_PASSWORD: pulseroom
+        options: >-
+          --health-cmd "pg_isready -U pulseroom"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports: ["5432:5432"]
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports: ["6379:6379"]
+
+    env:
+      DATABASE_URL: postgres://pulseroom:pulseroom@localhost:5432/pulseroom
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-secret-not-used-in-production-padded-to-fifty!!
+      DEBUG: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements-dev.txt ruff pip-audit bandit
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Django checks (production settings)
+        env:
+          DEBUG: "0"
+          ALLOWED_HOSTS: ci.example.com
+          CSRF_TRUSTED_ORIGINS: https://ci.example.com
+          SUPPORT_EMAIL: ci@example.com
+          REQUIRE_MFA_FOR_STAFF: "0"
+        run: python manage.py check --deploy --fail-level WARNING
+
+      - name: Missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=85
+
+      - name: Data integrity invariants
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+          python manage.py verify_integrity
+
+      - name: Backup and restore verification (Postgres = production engine)
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+          python manage.py backup_database --output /tmp/ci-backup.dump
+          # Restore into a throwaway database and measure the RTO. This is what
+          # keeps the backup/restore path from being "documented but unverified".
+          PGPASSWORD=pulseroom createdb -h localhost -U pulseroom pulseroom_scratch
+          python manage.py restore_drill /tmp/ci-backup.dump \
+            --target-url postgres://pulseroom:pulseroom@localhost:5432/pulseroom_scratch
+
+      - name: Security scan (dependencies + code)
+        run: |
+          pip-audit --strict --desc -r requirements.txt -r requirements-dev.txt
+          bandit -c pyproject.toml -r . -q
+
+      - name: OpenAPI spec is valid
+        run: |
+          python -c "import yaml,sys; yaml.safe_load(open('docs/api/openapi.yaml')); print('openapi.yaml parses')"
+
+      - name: Production image builds
+        run: docker build -t pulseroom:ci .
+
+  security-probe:
+    name: Runtime security probe (compose)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install probe clients
+        run: pip install httpx websockets
+      - name: Bring up loopback demo stack
+        env:
+          PULSEROOM_SECRET_KEY: ci-secret-not-used-in-production-padded-to-fifty!!
+          SEED_DEMO: "1"
+          # Compose itself runs DEBUG=0; seed is allowed only for this throwaway probe.
+          ALLOW_SEED_IN_PRODUCTION: "1"
+        run: |
+          docker compose up --build -d
+          # Wait until both workers answer /readyz.
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8010/readyz >/dev/null \
+              && curl -fsS http://127.0.0.1:8011/readyz >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8010/readyz
+          curl -fsS http://127.0.0.1:8011/readyz
+      - name: Run runtime security probe
+        run: python scripts/runtime_security_probe.py --url http://127.0.0.1:8010 --url2 http://127.0.0.1:8011
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
