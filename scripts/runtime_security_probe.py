@@ -175,7 +175,11 @@ def main():
     )
 
     r = client.get(f"{base}/readyz")
-    note("readyz debug false", r.json().get("debug") is False, r.text[:120])
+    note(
+        "readyz omits debug flag in production",
+        "debug" not in r.json(),
+        r.text[:120],
+    )
     r = client.get(f"{base2}/readyz")
     note("worker2 ready", r.status_code == 200 and r.json().get("ok") is True, r.text[:120])
 
