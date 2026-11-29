@@ -1,0 +1,38 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = ["*/migrations/*", "static/vendor/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "DJ", "S", "RUF"]
+ignore = [
+    "S101",    # asserts are the point in tests
+    "B008",
+    "RUF012",  # Django `Meta` bodies are class-level by design, not mutable defaults
+    "DJ012",   # model body ordering is a house-style preference, not a defect
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/tests.py" = ["S105", "S106"]
+"*/test_*.py" = ["S105", "S106"]
+"config/settings.py" = ["S105"]
+
+[tool.bandit]
+# Tests and migrations are excluded: asserts are the point in tests, and
+# migrations contain hand-written DDL that is reviewed, not attacker-reachable.
+exclude_dirs = ["tests", "migrations", ".venv", "static"]
+skips = [
+    "B101",  # assert_used - tests rely on it
+    "B105",  # hardcoded password string - only the documented demo/test fixtures match; real
+    "B106",  # hardcoded password func arg - secrets come from the environment, which bandit can't see
+    "B404",  # subprocess import - backup/restore shell out to pg tools deliberately
+    "B603",  # subprocess without shell - argv is fixed and the executable is resolved absolutely
+]
+
+[tool.coverage.run]
+source = ["config", "messages", "operations", "realtime", "rooms", "workspaces"]
+omit = ["*/migrations/*", "*/tests.py", "*/test_*.py", "manage.py", "config/wsgi.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
