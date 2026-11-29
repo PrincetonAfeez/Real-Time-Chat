@@ -1,0 +1,24 @@
+# Never bake local state or secrets into the image.
+.env
+.env.*
+!.env.example
+db.sqlite3
+*.sqlite3
+media/
+staticfiles/
+
+.git/
+.gitignore
+.claude/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+docs/
+*.md
+!README.md
